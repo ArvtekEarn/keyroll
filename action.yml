@@ -1,5 +1,5 @@
 name: KeyRoll key audit
-description: Weekly read-only audit of the SSH, signing and GPG keys of your organisation's members (P-256, Ed25519, short RSA).
+description: Read-only audit of the SSH, signing, GPG and deploy keys of your organisation (P-256, Ed25519, short RSA).
 branding:
   icon: key
   color: orange
@@ -7,6 +7,7 @@ inputs:
   org:
     description: Organisation login (defaults to the repository owner)
     required: false
+    default: ""
   token:
     description: Token with read:org (to see private members) and, for deploy keys, repo admin. Defaults to GITHUB_TOKEN (public members only).
     required: false
@@ -23,6 +24,9 @@ outputs:
   report:
     description: Path of the Markdown report
     value: ${{ steps.run.outputs.report }}
+  csv:
+    description: Path of the CSV report
+    value: ${{ steps.run.outputs.csv }}
 runs:
   using: composite
   steps:
@@ -30,14 +34,23 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
-        ORG: ${{ inputs.org || github.repository_owner }}
+        KR_ORG: ${{ inputs.org || github.repository_owner }}
+        KR_DEPLOY: ${{ inputs.deploy-keys }}
+        KR_FAIL_ON: ${{ inputs.fail-on }}
+        KR_PATH: ${{ github.action_path }}
       run: |
         set +e
-        extra=""
-        if [ "${{ inputs.deploy-keys }}" = "true" ]; then extra="--deploy-keys"; fi
-        PYTHONPATH="${{ github.action_path }}" python3 -m keyroll org "$ORG" $extra --fail-on "${{ inputs.fail-on }}" --out keyroll-report.md
+        case "$KR_FAIL_ON" in broken|at-risk|weak|unknown|ok|pq|never) ;; *) echo "::error::fail-on must be broken, at-risk, weak or never (got '$KR_FAIL_ON')"; exit 1;; esac
+        PY=$(command -v python3 || command -v python)
+        extra=()
+        if [ "$KR_DEPLOY" = "true" ]; then extra+=(--deploy-keys); fi
+        PYTHONPATH="$KR_PATH" "$PY" -m keyroll org "$KR_ORG" "${extra[@]}" --fail-on "$KR_FAIL_ON" \
+          --out keyroll-report.md --csv-out keyroll-report.csv
         rc=$?
-        PYTHONPATH="${{ github.action_path }}" python3 -m keyroll org "$ORG" $extra --format csv --quiet --out keyroll-report.csv
-        cat keyroll-report.md >> "$GITHUB_STEP_SUMMARY"
-        echo "report=keyroll-report.md" >> "$GITHUB_OUTPUT"
+        if [ -f keyroll-report.md ]; then
+          if [ -n "$GITHUB_STEP_SUMMARY" ]; then cat keyroll-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+          echo "report=keyroll-report.md" >> "$GITHUB_OUTPUT"
+          echo "csv=keyroll-report.csv" >> "$GITHUB_OUTPUT"
+        fi
+        if [ $rc -eq 2 ]; then echo "::error::KeyRoll: keys at or worse than '$KR_FAIL_ON' found (see the job summary)"; fi
         exit $rc

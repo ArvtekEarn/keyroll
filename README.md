@@ -1,22 +1,84 @@
 # KeyRoll
 
-Which of your organisation's SSH, signing and GPG keys use P-256, Ed25519 or short RSA?
-KeyRoll asks the GitHub API (read-only) and writes one report.
+Which SSH, signing, GPG and deploy keys in your GitHub organisation use P-256, Ed25519 or short RSA?
+KeyRoll reads them from the GitHub API (read-only, nothing is changed) and writes one report: who has which key,
+and the command to replace it.
 
 ```
-pip install .            # no dependencies, Python 3.9+
-export GITHUB_TOKEN=...  # optional: needed for private members and deploy keys
+pip install keyroll                                   # Python 3.9+, no dependencies
+export GITHUB_TOKEN=...                               # optional: private members, deploy keys
 keyroll org my-org --deploy-keys --out report.md
-keyroll org my-org --format csv --fail-on broken     # CI: exit 2 if any broken key
-keyroll file ~/.ssh/authorized_keys                    # offline
+keyroll org my-org --fail-on broken                   # CI: exit 2 if any broken key
+keyroll file ~/.ssh/authorized_keys                   # offline, no network
 ```
 
-Verdicts: **broken** (DSA, RSA < 2048), **at-risk** (P-256, Ed25519, Curve25519, secp256k1, brainpoolP256),
-**weak** (RSA 2048–3071), **ok** (P-384, P-521, RSA ≥ 3072, Ed448), **pq** (ML-DSA hybrids).
+## Please read: what is known and what is not
 
-Why: NSA's 2 Dec 2026 advisory, reports naming P-256 and Curve25519, Chrome's P-256 CA distrust on
-15 Mar 2027. Nothing is publicly confirmed; KeyRoll only tells you where these keys are.
+On 2 Dec 2026 the NSA advised an
+[immediate transition to post-quantum cryptography](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/),
+and several public write-ups since then suggest that 256-bit elliptic curves (P-256, Curve25519/Ed25519) may be
+weaker than assumed. **As of December 2026 no practical attack on P-256 or Ed25519 keys is publicly confirmed.**
+These keys are not known to be broken today. Separately, Chrome
+[will stop trusting P-256 *CA* keys on 15 Mar 2027](https://blog.google/security/keeping-https-connections-safe-in-chrome/)
+(that concerns TLS certificates, not your SSH keys).
 
-GitHub Action: see `action.yml` and `examples/weekly.yml`.
+KeyRoll does not claim otherwise. It answers an inventory question that is useful either way: *where are these keys,
+who owns them, and how old are they?* If the guidance changes, the inventory is still the first step; if it is
+walked back, you have lost an afternoon. The "at-risk" label means "named in the current guidance", not "compromised".
 
-Tests: `python3 -m pytest -q`
+## Verdicts
+
+| Verdict | Key types | Meaning |
+|---|---|---|
+| **broken** | DSA, RSA < 2048 | Already below current minimums. Replace. |
+| **at-risk** | P-256, Ed25519, Curve25519, secp256k1, brainpoolP256 | Named in the December 2026 guidance. Plan a rotation. |
+| **weak** | RSA 2048–3071 | Below the 3072-bit level recommended for long-term use. |
+| **ok** | P-384, P-521, RSA ≥ 3072, Ed448 | Fine under the current guidance. |
+| **pq** | ML-DSA hybrids | Post-quantum. |
+| unknown | anything KeyRoll cannot parse | Check by hand. |
+
+FIDO keys (`sk-ecdsa-…`, `sk-ssh-ed25519…`) are classified by their curve; certificates by the key they carry.
+
+## What it reads
+
+- every member's SSH authentication keys, SSH signing keys and GPG keys (and subkeys), from `/users/{login}/…`
+- with `--deploy-keys`, the deploy keys of every non-archived repository (needs repo admin), flagged when they can write
+- `keyroll users alice bob` for a list of people, `keyroll file PATH` for an `authorized_keys` file
+
+Members' public keys are public on GitHub, so a token is optional; without one only public members are listed.
+Formats: Markdown (default), `--format csv`, `--format json`; `--csv-out FILE` writes a CSV next to the main report.
+
+The report names people. Keep it private: don't commit it to a public repository or post it.
+
+## GitHub Action
+
+```yaml
+# .github/workflows/keyroll.yml in any repository of your organisation
+name: Key audit
+on:
+  schedule: [{cron: "0 7 * * 1"}]   # Mondays 07:00 UTC
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - id: keyroll
+        uses: ArvtekEarn/keyroll@v0
+        with:
+          token: ${{ secrets.KEYROLL_TOKEN }}   # read:org; repo admin for deploy keys. Default: GITHUB_TOKEN (public members)
+          deploy-keys: "true"
+          fail-on: broken                       # broken | at-risk | weak | never (default)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: keyroll-report, path: "keyroll-report.*"}
+```
+
+The report goes to the job summary; outputs `report` and `csv` give the file paths. Runs on any runner with Python 3.
+
+## Development
+
+```
+python3 -m pytest -q        # 32 tests: SSH and OpenPGP parsers, API paging and rate limits, the Action against a mock API
+```
+
+No dependencies at run time; the tests use `pytest` and `pyyaml`. MIT licence.

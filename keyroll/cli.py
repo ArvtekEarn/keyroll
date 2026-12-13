@@ -26,6 +26,7 @@ def main(argv=None):
         sp.add_argument("--out", help="write report here instead of stdout")
         sp.add_argument("--fail-on", choices=ORDER + ["never"], default="never",
                         help="exit 2 if any key is at or worse than this verdict (for CI)")
+        sp.add_argument("--csv-out", help="also write the findings as CSV here (same scan)")
         sp.add_argument("--quiet", action="store_true")
     a = p.parse_args(argv)
 
@@ -52,6 +53,9 @@ def main(argv=None):
             fh.write(report)
     else:
         sys.stdout.write(report)
+    if a.csv_out:
+        with open(a.csv_out, "w", encoding="utf-8", newline="") as fh:
+            fh.write(to_csv(findings))
     log("summary: " + ", ".join(f"{k}={v}" for k, v in sorted(summary(findings).items())))
     return 2 if fails(findings, a.fail_on) else 0
 

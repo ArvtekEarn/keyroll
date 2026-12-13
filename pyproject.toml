@@ -4,11 +4,34 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keyroll"
-version = "0.1.0"
-description = "Find P-256, Ed25519 and short RSA keys across a GitHub organisation (read-only)"
+dynamic = ["version"]
+description = "Find P-256, Ed25519 and short RSA keys across a GitHub organisation (read-only audit of SSH, signing, GPG and deploy keys)"
+readme = "README.md"
 requires-python = ">=3.9"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "ArvtekEarn"}]
 dependencies = []
+keywords = ["ssh", "gpg", "github", "audit", "post-quantum", "p-256", "ed25519", "security", "key-rotation"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security :: Cryptography",
+    "Topic :: System :: Systems Administration",
+]
+
+[project.urls]
+Homepage = "https://github.com/ArvtekEarn/keyroll"
+Issues = "https://github.com/ArvtekEarn/keyroll/issues"
 
 [project.scripts]
 keyroll = "keyroll.cli:main"
+
+[tool.setuptools]
+packages = ["keyroll"]
+
+[tool.setuptools.dynamic]
+version = {attr = "keyroll.__version__"}

@@ -1,0 +1,23 @@
+# Push a tag like v0.1.0 -> test, build, publish to PyPI (trusted publishing, no token stored).
+# The same tag is what users pin in `uses: ArvtekEarn/keyroll@v0.1.0`; move the `v0` tag to it for `@v0`.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]   # not the moving `v0` tag
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions: {id-token: write, contents: read}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pytest pyyaml build
+      - run: python -m pytest -q
+      - name: Tag matches version
+        run: |
+          v=$(python -c "import keyroll;print(keyroll.__version__)")
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "::error::tag $GITHUB_REF_NAME != version $v"; exit 1; }
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1

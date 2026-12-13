@@ -3,10 +3,9 @@
 Verdicts, worst first:
   broken     DSA, RSA < 2048: replace now.
   at-risk    256-bit curves named after the Dec 2026 advisory: P-256, Ed25519,
-             Curve25519/X25519, secp256k1, brainpoolP256. Unconfirmed weakness;
-             Chrome distrusts P-256 CA keys from 15 Mar 2027; OpenSSH moved its
-             ssh-keygen default from Ed25519 to ECDSA P-384 (Dec 2026).
-  weak       RSA 2048-3071: below the RSA-3072 floor Let's Encrypt and others now use.
+             Curve25519/X25519, secp256k1, brainpoolP256. The weakness is not
+             publicly confirmed: "at-risk" means "named in the guidance".
+  weak       RSA 2048-3071: below the 3072-bit level recommended for long-term use.
   ok         RSA >= 3072, P-384, P-521, Ed448/X448, brainpool384/512.
   pq         post-quantum or PQ-hybrid (ML-DSA composites).
   unknown    could not parse.
