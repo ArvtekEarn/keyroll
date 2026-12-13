@@ -5,7 +5,7 @@ KeyRoll reads them from the GitHub API (read-only, nothing is changed) and write
 and the command to replace it.
 
 ```
-pip install keyroll                                   # Python 3.9+, no dependencies
+pip install git+https://github.com/ArvtekEarn/keyroll@v0.1.0   # Python 3.9+, no dependencies (PyPI soon)
 export GITHUB_TOKEN=...                               # optional: private members, deploy keys
 keyroll org my-org --deploy-keys --out report.md
 keyroll org my-org --fail-on broken                   # CI: exit 2 if any broken key

@@ -6,6 +6,8 @@ on:
     tags: ["v*.*.*"]   # not the moving `v0` tag
 jobs:
   pypi:
+    # Off until the PyPI pending publisher exists: set repo variable PYPI_READY=true, then tag.
+    if: vars.PYPI_READY == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions: {id-token: write, contents: read}
