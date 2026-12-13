@@ -1,0 +1,43 @@
+name: KeyRoll key audit
+description: Weekly read-only audit of the SSH, signing and GPG keys of your organisation's members (P-256, Ed25519, short RSA).
+branding:
+  icon: key
+  color: orange
+inputs:
+  org:
+    description: Organisation login (defaults to the repository owner)
+    required: false
+  token:
+    description: Token with read:org (to see private members) and, for deploy keys, repo admin. Defaults to GITHUB_TOKEN (public members only).
+    required: false
+    default: ${{ github.token }}
+  deploy-keys:
+    description: Also audit repository deploy keys (true/false)
+    required: false
+    default: "false"
+  fail-on:
+    description: Fail the job if any key is at or worse than this verdict (broken, at-risk, weak, never)
+    required: false
+    default: never
+outputs:
+  report:
+    description: Path of the Markdown report
+    value: ${{ steps.run.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        ORG: ${{ inputs.org || github.repository_owner }}
+      run: |
+        set +e
+        extra=""
+        if [ "${{ inputs.deploy-keys }}" = "true" ]; then extra="--deploy-keys"; fi
+        PYTHONPATH="${{ github.action_path }}" python3 -m keyroll org "$ORG" $extra --fail-on "${{ inputs.fail-on }}" --out keyroll-report.md
+        rc=$?
+        PYTHONPATH="${{ github.action_path }}" python3 -m keyroll org "$ORG" $extra --format csv --quiet --out keyroll-report.csv
+        cat keyroll-report.md >> "$GITHUB_STEP_SUMMARY"
+        echo "report=keyroll-report.md" >> "$GITHUB_OUTPUT"
+        exit $rc

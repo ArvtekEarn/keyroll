@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keyroll"
+version = "0.1.0"
+description = "Find P-256, Ed25519 and short RSA keys across a GitHub organisation (read-only)"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+keyroll = "keyroll.cli:main"

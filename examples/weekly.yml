@@ -1,0 +1,16 @@
+# .github/workflows/keyroll.yml in any repo of your organisation
+name: Key audit
+on:
+  schedule: [{cron: "0 7 * * 1"}]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ArvtekEarn/keyroll@v0   # placeholder until published
+        with:
+          token: ${{ secrets.KEYROLL_TOKEN }}   # fine-grained PAT: org members read; repo admin for deploy keys
+          deploy-keys: "true"
+          fail-on: broken
+      - uses: actions/upload-artifact@v4
+        with: {name: keyroll-report, path: "keyroll-report.*"}
