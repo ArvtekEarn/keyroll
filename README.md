@@ -1,16 +1,29 @@
-# KeyRoll
+# KeyRoll: audit the SSH, signing and GPG keys of a GitHub organization
 
-Which SSH, signing, GPG and deploy keys in your GitHub organisation use P-256, Ed25519 or short RSA?
-KeyRoll reads them from the GitHub API (read-only, nothing is changed) and writes one report: who has which key,
-and the command to replace it.
+**Find every P-256, Ed25519, Curve25519, DSA and short-RSA key your GitHub organization's members use,
+in one read-only report.** SSH authentication keys, SSH commit-signing keys, GPG keys and subkeys, and
+repository deploy keys: who owns each one, its type and size, when it was added, and the command to replace it.
+CLI and GitHub Action, Python 3.9+, no dependencies, MIT.
+
+GitHub has no organization setting that shows or restricts which key types members use
+([community request](https://github.com/orgs/community/discussions/214761)). KeyRoll gives you that
+inventory today, and a weekly Action keeps it current while you rotate.
 
 ```
-pip install git+https://github.com/ArvtekEarn/keyroll@v0.1.0   # Python 3.9+, no dependencies (PyPI soon)
-export GITHUB_TOKEN=...                               # optional: private members, deploy keys
-keyroll org my-org --deploy-keys --out report.md
-keyroll org my-org --fail-on broken                   # CI: exit 2 if any broken key
-keyroll file ~/.ssh/authorized_keys                   # offline, no network
+pip install git+https://github.com/ArvtekEarn/keyroll@v0.1.0   # PyPI soon
+keyroll org my-org --out report.md                    # public members, no token needed
+GITHUB_TOKEN=... keyroll org my-org --deploy-keys     # + private members and deploy keys
+keyroll file ~/.ssh/authorized_keys                   # offline: one authorized_keys file
 ```
+
+![Sample KeyRoll report: 15 keys, 9 at-risk Ed25519, 2 weak RSA-2048](https://raw.githubusercontent.com/ArvtekEarn/keyroll/main/docs/sample-report.png)
+
+*A real run on a public open-source organization (6 public members, 13 Dec 2026), logins replaced:
+[docs/sample-report.md](https://github.com/ArvtekEarn/keyroll/blob/main/docs/sample-report.md).*
+
+Use it to answer: *Which of our developers still use Ed25519 or P-256 SSH keys? Who has an RSA-2048 GPG key?
+Which deploy keys can write? Are any DSA or RSA-1024 keys left?* Output as Markdown, CSV or JSON,
+and `--fail-on broken|at-risk|weak` makes CI fail when a bad key appears.
 
 ## Please read: what is known and what is not
 
